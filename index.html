@@ -1,0 +1,1366 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>염증성 미세환경 기반 통증 역치 및 출력 시뮬레이터</title>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- 위험 상태 네온 Vignette 경고 효과 오버레이 -->
+  <div id="vignette-overlay"></div>
+
+  <!-- 헤더 영역 -->
+  <header>
+    <div class="header-title-area">
+      <h1>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-cyan);">
+          <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+        </svg>
+        Nociceptive Microenvironment Pain Simulator
+      </h1>
+      <p>염증 조직 미세환경(pH & PGE2) 변화에 따른 통각수용기 반응성 예측 대시보드</p>
+    </div>
+    <button class="header-btn" id="open-formula-btn">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+        <path d="M9 10h6M12 7v6"/>
+      </svg>
+      계산 공식 및 수식 대입 확인
+    </button>
+  </header>
+
+  <!-- 대시보드 메인 그리드 -->
+  <main class="dashboard-grid">
+    
+    <!-- 좌측 제어판 -->
+    <section class="left-panel">
+      
+      <!-- 환자 프로필 선택 -->
+      <div class="card">
+        <div class="card-title">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+            <circle cx="12" cy="7" r="4"/>
+          </svg>
+          대상자 유형 (Profile)
+        </div>
+        <div class="form-group">
+          <label for="profile-select">시뮬레이션 프로필</label>
+          <select id="profile-select">
+            <option value="A" selected>A형 (평균형)</option>
+            <option value="B">B형 (기본 역치 민감형)</option>
+            <option value="C">C형 (염증 반응 과민형)</option>
+          </select>
+        </div>
+        <div class="profile-desc" id="profile-desc">
+          로딩 중...
+        </div>
+        <div class="profile-params-grid" id="profile-params-grid" style="margin-top: 0.5rem; display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; font-size: 0.8rem; background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); padding: 0.75rem; border-radius: 6px;">
+          <div style="display: flex; justify-content: space-between; gap: 0.25rem;"><span style="color: var(--text-secondary);">기본 역치 (T0):</span> <span id="prof-t0" style="font-weight: 600; color: var(--accent-cyan);">0.0</span></div>
+          <div style="display: flex; justify-content: space-between; gap: 0.25rem;"><span style="color: var(--text-secondary);">pH 가중치 (a):</span> <span id="prof-a" style="font-weight: 600; color: var(--accent-cyan);">0.0</span></div>
+          <div style="display: flex; justify-content: space-between; gap: 0.25rem;"><span style="color: var(--text-secondary);">PGE2 가중치 (b):</span> <span id="prof-b" style="font-weight: 600; color: var(--accent-cyan);">0.0</span></div>
+          <div style="display: flex; justify-content: space-between; gap: 0.25rem;"><span style="color: var(--text-secondary);">시너지 계수 (c):</span> <span id="prof-c" style="font-weight: 600; color: var(--accent-cyan);">0.0</span></div>
+          <div style="display: flex; justify-content: space-between; gap: 0.25rem;"><span style="color: var(--text-secondary);">역치 감소 계수 (k):</span> <span id="prof-k" style="font-weight: 600; color: var(--accent-cyan);">0.0</span></div>
+          <div style="display: flex; justify-content: space-between; gap: 0.25rem;"><span style="color: var(--text-secondary);">최대 증폭 (Gmax):</span> <span id="prof-gmax" style="font-weight: 600; color: var(--accent-cyan);">0.0</span></div>
+          <div style="display: flex; justify-content: space-between; gap: 0.25rem;"><span style="color: var(--text-secondary);">MM 상수 (Km):</span> <span id="prof-km" style="font-weight: 600; color: var(--accent-cyan);">0.0</span></div>
+          <div style="display: flex; justify-content: space-between; gap: 0.25rem;"><span style="color: var(--text-secondary);">곡선 기울기 (m):</span> <span id="prof-m" style="font-weight: 600; color: var(--accent-cyan);">0.0</span></div>
+        </div>
+      </div>
+
+      <!-- 염증 상태 제어 슬라이더 -->
+      <div class="card">
+        <div class="card-title">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+          </svg>
+          미세환경 변수 (Microenvironment)
+        </div>
+        
+        <div class="form-group">
+          <label for="preset-select">염증 심각도 프리셋</label>
+          <select id="preset-select">
+            <option value="normal">정상 상태 (Normal)</option>
+            <option value="mild">약한 염증 상태 (Mild)</option>
+            <option value="severe">심한 염증 상태 (Severe)</option>
+            <option value="custom" selected>사용자 정의 (Custom)</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="input-ph">
+            <span>조직 산성도 (pH)</span>
+          </label>
+          <div style="display: flex; align-items: center; gap: 0.75rem;">
+            <input type="number" id="input-num-ph" min="6.2" max="7.4" step="0.05" value="7.4" style="width: 70px; background: #1f2937; color: var(--text-primary); border: 1px solid var(--border-color); padding: 0.4rem; border-radius: 4px; font-size: 0.85rem; outline: none; text-align: center;">
+            <input type="range" id="input-ph" min="6.2" max="7.4" step="0.05" value="7.4" style="flex: 1;">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="input-pge2">
+            <span>프로스타글란딘 E2 (PGE2)</span>
+          </label>
+          <div style="display: flex; align-items: center; gap: 0.75rem;">
+            <input type="number" id="input-num-pge2" min="0.1" max="1.0" step="0.05" value="0.1" style="width: 70px; background: #1f2937; color: var(--text-primary); border: 1px solid var(--border-color); padding: 0.4rem; border-radius: 4px; font-size: 0.85rem; outline: none; text-align: center;">
+            <input type="range" id="input-pge2" min="0.1" max="1.0" step="0.05" value="0.1" style="flex: 1;">
+          </div>
+        </div>
+      </div>
+
+      <!-- 자극 입력 -->
+      <div class="card">
+        <div class="card-title">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+          </svg>
+          물리적 자극 강도 (Stimulus)
+        </div>
+        <div class="form-group">
+          <label for="input-s">
+            <span>외부 물리적 자극 (S)</span>
+          </label>
+          <div style="display: flex; align-items: center; gap: 0.75rem;">
+            <input type="number" id="input-num-s" min="0.0" max="10.0" step="0.1" value="0.0" style="width: 70px; background: #1f2937; color: var(--text-primary); border: 1px solid var(--border-color); padding: 0.4rem; border-radius: 4px; font-size: 0.85rem; outline: none; text-align: center;">
+            <input type="range" id="input-s" min="0.0" max="10.0" step="0.1" value="0.0" style="flex: 1;">
+          </div>
+          <div id="stimulus-desc-box" style="margin-top: 0.75rem; padding: 0.625rem; background: rgba(6, 182, 212, 0.05); border: 1px solid rgba(6, 182, 212, 0.15); border-radius: 6px; font-size: 0.825rem; line-height: 1.4;">
+            <div id="stimulus-desc-title" style="font-weight: 600; color: var(--accent-cyan); margin-bottom: 0.25rem;">자극 강도 예시: 무자극</div>
+            <div id="stimulus-desc-text" style="color: var(--text-secondary);">피부에 외부 접촉이나 물리적인 압박이 전혀 가해지지 않는 완전한 안정 상태입니다.</div>
+          </div>
+        </div>
+        <div class="form-group">
+          <div class="switch-container" id="spontaneous-toggle-container">
+            <span style="font-size: 0.85rem; color: var(--text-secondary); font-weight: 500;">자발통(Spontaneous Pain) 모델 반영</span>
+            <label class="switch">
+              <input type="checkbox" id="spontaneous-active" checked>
+              <span class="slider-round"></span>
+            </label>
+          </div>
+          <!-- 자발통 설명 가이드 추가 -->
+          <div id="spontaneous-desc-box" style="margin-top: 0.5rem; padding: 0.5rem 0.75rem; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-color); border-radius: 6px; font-size: 0.75rem; line-height: 1.4; color: var(--text-secondary);">
+            <strong>자발통 모델이란?</strong> 활성화 시 물리적 자극 없이도 염증 자체로 인해 느끼는 지속적인 통증(자발통 인자 C = 0.5 × 염증 지수)이 <strong>총 자극량(S total)</strong>에 더해집니다. 이로 인해 가만히 있어도 욱신거리는 통증이 모사됩니다. 꺼두면 외부 물리 자극만 반영됩니다.
+          </div>
+        </div>
+      </div>
+
+      <!-- 맞춤형 의료 시뮬레이션 모드 -->
+      <div class="card">
+        <div class="card-title">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2v20M4.93 4.93l14.14 14.14M2.05 12h19.9M19.07 4.93L4.93 19.07"/>
+          </svg>
+          맞춤형 유전자 변이 모드
+        </div>
+        <div class="checkbox-group">
+          <div style="margin-bottom: 0.25rem;">
+            <label class="checkbox-label">
+              <input type="checkbox" id="gene-trpv1">
+              <strong>TRPV1 수용체 발현밀도 증가 (pH 과민 1.3배)</strong>
+            </label>
+            <div style="margin-top: 0.25rem; margin-left: 1.5rem; font-size: 0.75rem; color: var(--text-secondary); line-height: 1.4;">
+              산성화(pH 감소)에 반응하는 TRPV1 통각 수용체가 늘어난 상황을 모사하여, <strong>pH 감소에 따른 염증 가중치(a)를 1.3배</strong> 증가시킵니다.
+            </div>
+          </div>
+          <div style="margin-bottom: 0.25rem;">
+            <label class="checkbox-label">
+              <input type="checkbox" id="gene-p2x3">
+              <strong>P2X3 수용체 발현밀도 증가 (신경 민감도 1.2배)</strong>
+            </label>
+            <div style="margin-top: 0.25rem; margin-left: 1.5rem; font-size: 0.75rem; color: var(--text-secondary); line-height: 1.4;">
+              물리적 자극과 화학적 염증 신호에 대한 수용체의 반응 민감도를 모사하여, <strong>유입되는 총 자극량(S total)을 1.2배</strong> 증가시킵니다.
+            </div>
+          </div>
+          <div>
+            <label class="checkbox-label">
+              <input type="checkbox" id="gene-cyp2d6">
+              <strong>CYP2D6 활성 저하 (PGE2 소염 작용 지연)</strong>
+            </label>
+            <div style="margin-top: 0.25rem; margin-left: 1.5rem; font-size: 0.75rem; color: var(--text-secondary); line-height: 1.4;">
+              염증 유발 매개체인 PGE2의 체내 대사 및 분해 속도가 느려진 상태를 모사하여, <strong>PGE2 입력값 자체를 1.25배 가산(최대 1.0)</strong>하여 계산에 적용합니다.
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- 중앙/우측 연산 결과 및 그래프 시각화 -->
+    <section class="main-content">
+      
+      <!-- 실시간 환자 상태 판별 및 임상 추천 처방 카드 -->
+      <div class="card" id="prescription-card" style="transition: border-color 0.3s ease, box-shadow 0.3s ease;">
+        <div class="card-title" style="border-left-color: var(--accent-emerald);">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9C8.8 1 15.2 1 19.1 4.9C23 8.8 23 15.2 19.1 19.1C15.2 23 8.8 23 4.9 19.1Z"/>
+            <path d="M8.5 8.5L15.5 15.5"/>
+          </svg>
+          실시간 상태 진단 및 추천 처방 (Clinical Prescription Guide)
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+          <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem;">
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+              <span style="font-size: 0.9rem; color: var(--text-secondary);">진단 분류:</span>
+              <span id="diagnose-name" style="font-size: 1.15rem; font-weight: 700; color: var(--accent-cyan);">판별 중...</span>
+            </div>
+            <div id="diagnose-badge" style="padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.8rem; font-weight: 600; background: rgba(6, 182, 212, 0.1); color: var(--accent-cyan); border: 1px solid rgba(6, 182, 212, 0.2);">
+              일반 상태
+            </div>
+          </div>
+          
+          <div style="font-size: 0.85rem; line-height: 1.5; color: var(--text-secondary); background: rgba(255, 255, 255, 0.01); border: 1px solid var(--border-color); padding: 0.75rem; border-radius: 6px;">
+            <div style="font-weight: 600; color: var(--text-primary); margin-bottom: 0.25rem;">주요 특징 및 통증 원인</div>
+            <div id="diagnose-desc">조직 미세환경 파라미터에 기반하여 실시간으로 통증의 생리적 메커니즘을 분석합니다.</div>
+          </div>
+          
+          <div style="display: grid; grid-template-columns: 1fr; gap: 0.75rem;">
+            <div style="padding: 0.75rem; border-radius: 6px; background: rgba(16, 185, 129, 0.05); border: 1px solid rgba(16, 185, 129, 0.2); display: flex; flex-direction: column; gap: 0.25rem;" id="rx-box">
+              <span style="font-size: 0.75rem; color: var(--accent-emerald); font-weight: 600; display: flex; align-items: center; gap: 0.25rem;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+                </svg>
+                임상 추천 약제 (Recommended Medication)
+              </span>
+              <span id="diagnose-med" style="font-size: 0.95rem; font-weight: 700; color: var(--text-primary);">분석 중...</span>
+            </div>
+            
+            <div style="padding: 0.75rem; border-radius: 6px; background: rgba(239, 68, 68, 0.05); border: 1px solid rgba(239, 68, 68, 0.2); display: none; flex-direction: column; gap: 0.25rem;" id="warning-box">
+              <span style="font-size: 0.75rem; color: var(--accent-red); font-weight: 600; display: flex; align-items: center; gap: 0.25rem;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                  <line x1="12" y1="9" x2="12" y2="13"/>
+                  <line x1="12" y1="17" x2="12.01" y2="17"/>
+                </svg>
+                임상 주의 및 경고사항
+              </span>
+              <span id="diagnose-warn" style="font-size: 0.85rem; font-weight: 600; color: #fca5a5; line-height: 1.4;">경고 메시지</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 실시간 결과 보드 -->
+      <div class="card">
+        <div class="card-title">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+            <line x1="9" y1="3" x2="9" y2="21"/>
+            <line x1="15" y1="3" x2="15" y2="21"/>
+            <line x1="3" y1="9" x2="21" y2="9"/>
+            <line x1="3" y1="15" x2="21" y2="15"/>
+          </svg>
+          실시간 예측 지표 대시보드
+        </div>
+        <div class="stats-grid">
+          
+          <div class="stat-box">
+            <span class="stat-label">염증 지수 (I)</span>
+            <span class="stat-val" id="res-i">0.00</span>
+          </div>
+
+          <div class="stat-box">
+            <span class="stat-label">자발통 인자 (C)</span>
+            <span class="stat-val" id="res-c">0.00</span>
+          </div>
+
+          <div class="stat-box">
+            <span class="stat-label">총 자극량 (S total)</span>
+            <span class="stat-val" id="res-stotal">0.00</span>
+          </div>
+
+          <div class="stat-box">
+            <span class="stat-label">통증 역치 (T)</span>
+            <span class="stat-val" id="res-t">5.00</span>
+          </div>
+
+          <div class="stat-box">
+            <span class="stat-label">증폭 계수 (G)</span>
+            <span class="stat-val" id="res-g">1.00</span>
+          </div>
+
+          <div class="stat-box stat-box.pain-box highlight" id="pain-box">
+            <span class="stat-label">최종 통증 출력 (P)</span>
+            <span class="stat-val" id="res-p">0.0%</span>
+          </div>
+
+        </div>
+
+        <!-- 통증 상태 가이드 설명 박스 -->
+        <div class="pain-status-desc-box status-zero" id="pain-status-desc-box">
+          <div class="status-title" id="pain-status-title">0% (무통 상태)</div>
+          <div class="status-text" id="pain-status-text">자극이 아예 없거나, 자극이 들어왔어도 현재 통증 역치(T)보다 낮아서 신경이 전혀 반응하지 않는 평온한 상태입니다.</div>
+        </div>
+      </div>
+
+      <!-- 다중 그래프 Canvas 카드 -->
+      <div class="card graph-container-card">
+        <div class="tabs-container">
+          <button class="tab-btn active" data-tab="pain">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M3 3v18h18M18.7 8l-5.1 5.2-2.8-2.7L7 14.3"/>
+            </svg>
+            최종 통증 출력 (P-S 곡선)
+          </button>
+          <button class="tab-btn" data-tab="threshold">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+            </svg>
+            통증 역치 감쇄 (T-I 곡선)
+          </button>
+          <button class="tab-btn" data-tab="amplification">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M23 6l-9.5 9.5-5-5L1 18"/>
+            </svg>
+            통증 증폭 포화 (G-I 곡선)
+          </button>
+        </div>
+        
+        <div class="canvas-wrapper">
+          <canvas id="simulator-canvas"></canvas>
+        </div>
+      </div>
+
+      <!-- 하단 파라미터 튜닝 패널 -->
+      <div class="card tuning-card">
+        <div class="card-title">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          상수 및 파라미터 튜닝 보드 (Parameter Tuning Panel)
+        </div>
+        <div class="tuning-grid">
+          
+          <div class="tuning-item">
+            <div class="tuning-control-row">
+              <span class="stat-label">pH 가중치 (a)</span>
+              <input type="number" id="tune-a" step="0.1" value="1.0">
+            </div>
+            <input type="range" id="tune-range-a" min="0.0" max="3.0" step="0.1" value="1.0">
+          </div>
+
+          <div class="tuning-item">
+            <div class="tuning-control-row">
+              <span class="stat-label">PGE2 가중치 (b)</span>
+              <input type="number" id="tune-b" step="0.1" value="1.0">
+            </div>
+            <input type="range" id="tune-range-b" min="0.0" max="3.0" step="0.1" value="1.0">
+          </div>
+
+          <div class="tuning-item">
+            <div class="tuning-control-row">
+              <span class="stat-label">시너지 계수 (c)</span>
+              <input type="number" id="tune-c" step="0.1" value="0.5">
+            </div>
+            <input type="range" id="tune-range-c" min="0.0" max="2.0" step="0.1" value="0.5">
+          </div>
+
+          <div class="tuning-item">
+            <div class="tuning-control-row">
+              <span class="stat-label">역치 감소 계수 (k)</span>
+              <input type="number" id="tune-k" step="0.05" value="0.4">
+            </div>
+            <input type="range" id="tune-range-k" min="0.0" max="1.5" step="0.05" value="0.4">
+          </div>
+
+          <div class="tuning-item">
+            <div class="tuning-control-row">
+              <span class="stat-label">최대 증폭 (Gmax)</span>
+              <input type="number" id="tune-gmax" step="0.1" value="2.5">
+            </div>
+            <input type="range" id="tune-range-gmax" min="1.0" max="5.0" step="0.1" value="2.5">
+          </div>
+
+          <div class="tuning-item">
+            <div class="tuning-control-row">
+              <span class="stat-label">MM 상수 (Km)</span>
+              <input type="number" id="tune-km" step="0.1" value="1.5">
+            </div>
+            <input type="range" id="tune-range-km" min="0.5" max="5.0" step="0.1" value="1.5">
+          </div>
+
+          <div class="tuning-item">
+            <div class="tuning-control-row">
+              <span class="stat-label">곡선 기울기 (m)</span>
+              <input type="number" id="tune-m" step="0.1" value="1.2">
+            </div>
+            <input type="range" id="tune-range-m" min="0.2" max="3.0" step="0.1" value="1.2">
+          </div>
+
+          <div class="tuning-item" style="justify-content: center;">
+            <div class="tuning-control-row">
+              <span class="stat-label">기본 역치 (T0)</span>
+              <input type="number" id="tune-t0" step="0.1" value="5.0">
+            </div>
+            <input type="range" id="tune-range-t0" min="1.0" max="10.0" step="0.1" value="5.0">
+          </div>
+
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- 수식 확인 모달 -->
+  <div class="modal-overlay" id="formula-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+          </svg>
+          수학적 모델 수식 및 실시간 계산 분석기
+        </h2>
+        <button class="close-btn" id="close-modal-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        
+        <!-- 염증 지수 수식 -->
+        <div class="math-formula-box">
+          <div class="formula-header">
+            <span>1. 염증 지수 (I)</span>
+            <span>Inflammation Index</span>
+          </div>
+          <p class="formula-description">pH 감소(산성화)와 PGE2 증가 및 두 물질의 복합 시너지 작용을 통해 전체적인 국소 염증도를 산출합니다.</p>
+          <div class="formula-latex">I = a × (7.4 - pH) + b × (PGE2 - 0.1) + c × (7.4 - pH) × (PGE2 - 0.1)</div>
+          <div class="formula-trace" id="trace-i">I = 계산 중...</div>
+        </div>
+
+        <!-- 자발통 효과 수식 -->
+        <div class="math-formula-box">
+          <div class="formula-header">
+            <span>2. 자발통 효과 (C) & 총 자극량 (S total)</span>
+            <span>Spontaneous Pain & Total Stimulus</span>
+          </div>
+          <p class="formula-description">조직 내 염증 매개물질 자체가 물리적 자극이 없이도 화학적으로 수용기를 흥분시켜 자발통(C)을 발생시킵니다.</p>
+          <div class="formula-latex">C = 0.5 × I  및  S total = S + C</div>
+          <div class="formula-trace" id="trace-stotal">S total = 계산 중...</div>
+        </div>
+
+        <!-- 지수 감쇄 통증 역치 수식 -->
+        <div class="math-formula-box">
+          <div class="formula-header">
+            <span>3. 지수 감쇄 통증 역치 (T)</span>
+            <span>Exponentially Decaying Threshold</span>
+          </div>
+          <p class="formula-description">염증 지수가 커질수록 통증 역치가 음수로 떨어지지 않도록 지수 감쇄 모델을 채택하여 0에 부드럽게 수렴하도록 합니다.</p>
+          <div class="formula-latex">T = T0 × e^(-k × I)</div>
+          <div class="formula-trace" id="trace-t">T = 계산 중...</div>
+        </div>
+
+        <!-- 포화형 통증 증폭 계수 수식 -->
+        <div class="math-formula-box">
+          <div class="formula-header">
+            <span>4. 포화형 통증 증폭 계수 (G)</span>
+            <span>Saturating Amplification Factor</span>
+          </div>
+          <p class="formula-description">수용체의 생화학적 포화 현상을 묘사하기 위해 미카엘리스-멘텐 모델을 도입해 통증의 한계 폭주를 방어합니다.</p>
+          <div class="formula-latex">G = 1 + (Gmax × I) / (Km + I)</div>
+          <div class="formula-trace" id="trace-g">G = 계산 중...</div>
+        </div>
+
+        <!-- 최종 통증 출력 수식 -->
+        <div class="math-formula-box">
+          <div class="formula-header">
+            <span>5. 최종 통증 출력 (P)</span>
+            <span>Nociceptive Pain Output</span>
+          </div>
+          <p class="formula-description">총 자극량과 감소된 역치의 차이에 비선형적으로 반응하여 활동전위 빈도로 변환되는 자극-반응 시그모이드 곡선입니다.</p>
+          <div class="formula-latex">P = G / (1 + e^(-m × (S total - T)))</div>
+          <div class="formula-trace" id="trace-p">P = 계산 중...</div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- 시뮬레이션 제어 및 렌더링 스크립트 -->
+  <script>
+    // 브라우저 CORS 방지 Fallback 기본 데이터 객체
+    const fallbackData = {
+      "presets": {
+        "normal": { "name": "정상 상태 (Normal)", "pH": 7.4, "PGE2": 0.1 },
+        "mild": { "name": "약한 염증 상태 (Mild)", "pH": 6.8, "PGE2": 0.5 },
+        "severe": { "name": "심한 염증 상태 (Severe)", "pH": 6.2, "PGE2": 0.9 }
+      },
+      "profiles": {
+        "A": {
+          "name": "A형 (평균형)",
+          "description": "표준적인 통증 인내력을 가진 타겟군입니다.",
+          "T0": 5.0, "a": 1.0, "b": 1.0, "c": 0.5, "k": 0.4, "Gmax": 2.5, "Km": 1.5, "m": 1.2
+        },
+        "B": {
+          "name": "B형 (기본 역치 민감형)",
+          "description": "선천적으로 통증 신경의 활성 문턱(T0)이 낮은 체질로, 약한 자극에도 민감하게 반응합니다.",
+          "T0": 3.5, "a": 1.0, "b": 1.0, "c": 0.5, "k": 0.4, "Gmax": 2.5, "Km": 1.5, "m": 1.2
+        },
+        "C": {
+          "name": "C형 (염증 반응 과민형)",
+          "description": "염증 매개 물질에 대한 신호전달계가 과활성화된 체질로, PGE2 농도 상승 시 통증이 더욱 증폭됩니다.",
+          "T0": 5.0, "a": 1.0, "b": 1.5, "c": 0.75, "k": 0.4, "Gmax": 2.5, "Km": 1.5, "m": 1.2
+        }
+      }
+    };
+
+    let systemData = fallbackData; // 초기값은 Fallback 객체
+    let currentTab = 'pain'; // 기본 탭: 최종 통증 곡선
+    
+    // UI 요소 취득
+    const profileSelect = document.getElementById('profile-select');
+    const profileDesc = document.getElementById('profile-desc');
+    const presetSelect = document.getElementById('preset-select');
+    
+    const inputPh = document.getElementById('input-ph');
+    const inputNumPh = document.getElementById('input-num-ph');
+    const inputPge2 = document.getElementById('input-pge2');
+    const inputNumPge2 = document.getElementById('input-num-pge2');
+    const inputS = document.getElementById('input-s');
+    const inputNumS = document.getElementById('input-num-s');
+    const spontaneousActive = document.getElementById('spontaneous-active');
+    
+    // 유전자 토글
+    const geneTrpv1 = document.getElementById('gene-trpv1');
+    const geneP2x3 = document.getElementById('gene-p2x3');
+    const geneCyp2d6 = document.getElementById('gene-cyp2d6');
+
+    // 수치 뷰어
+    const resI = document.getElementById('res-i');
+    const resC = document.getElementById('res-c');
+    const resStotal = document.getElementById('res-stotal');
+    const resT = document.getElementById('res-t');
+    const resG = document.getElementById('res-g');
+    const resP = document.getElementById('res-p');
+    const painBox = document.getElementById('pain-box');
+    const vignetteOverlay = document.getElementById('vignette-overlay');
+
+    // 튜닝 파라미터 인풋
+    const tuneParams = {
+      a: { input: document.getElementById('tune-a'), range: document.getElementById('tune-range-a') },
+      b: { input: document.getElementById('tune-b'), range: document.getElementById('tune-range-b') },
+      c: { input: document.getElementById('tune-c'), range: document.getElementById('tune-range-c') },
+      k: { input: document.getElementById('tune-k'), range: document.getElementById('tune-range-k') },
+      gmax: { input: document.getElementById('tune-gmax'), range: document.getElementById('tune-range-gmax') },
+      km: { input: document.getElementById('tune-km'), range: document.getElementById('tune-range-km') },
+      m: { input: document.getElementById('tune-m'), range: document.getElementById('tune-range-m') },
+      t0: { input: document.getElementById('tune-t0'), range: document.getElementById('tune-range-t0') }
+    };
+
+    // 모달 제어
+    const formulaModal = document.getElementById('formula-modal');
+    const openFormulaBtn = document.getElementById('open-formula-btn');
+    const closeModalBtn = document.getElementById('close-modal-btn');
+
+    // 수식 추적용 컨테이너
+    const traceI = document.getElementById('trace-i');
+    const traceStotal = document.getElementById('trace-stotal');
+    const traceT = document.getElementById('trace-t');
+    const traceG = document.getElementById('trace-g');
+    const traceP = document.getElementById('trace-p');
+
+    // Canvas 세팅
+    const canvas = document.getElementById('simulator-canvas');
+    const ctx = canvas.getContext('2d');
+
+    // JSON 데이터 로딩 시도 (CORS 등 에러 발생 대비)
+    async function loadConfigData() {
+      try {
+        const response = await fetch('data.json');
+        if (response.ok) {
+          systemData = await response.json();
+          console.log("data.json 로드 성공");
+        } else {
+          console.warn("data.json 로드 실패, Fallback 데이터 적용");
+        }
+      } catch (err) {
+        console.warn("CORS 제한 또는 파일 시스템 접근 에러로 Fallback 데이터 적용:", err.message);
+      }
+      initSimulator();
+    }
+
+    // 초기화 함수
+    function initSimulator() {
+      // 프로필 로딩
+      updateProfileUI();
+      // 이벤트 연동
+      setupEvents();
+      // 연산 및 렌더링
+      calculateAndRender();
+    }
+
+    // 프로필 정보 동기화
+    function updateProfileUI() {
+      const pKey = profileSelect.value;
+      const profile = systemData.profiles[pKey];
+      profileDesc.textContent = profile.description;
+
+      // 튜닝 파라미터 값 프로필 기반 설정
+      setParam('a', profile.a);
+      setParam('b', profile.b);
+      setParam('c', profile.c);
+      setParam('k', profile.k);
+      setParam('gmax', profile.Gmax);
+      setParam('km', profile.Km);
+      setParam('m', profile.m);
+      setParam('t0', profile.T0);
+
+      // 프로필 파라미터 가중치 수치 갱신
+      document.getElementById('prof-t0').textContent = profile.T0.toFixed(1);
+      document.getElementById('prof-a').textContent = profile.a.toFixed(1);
+      document.getElementById('prof-b').textContent = profile.b.toFixed(1);
+      document.getElementById('prof-c').textContent = profile.c.toFixed(2);
+      document.getElementById('prof-k').textContent = profile.k.toFixed(2);
+      document.getElementById('prof-gmax').textContent = profile.Gmax.toFixed(1);
+      document.getElementById('prof-km').textContent = profile.Km.toFixed(1);
+      document.getElementById('prof-m').textContent = profile.m.toFixed(1);
+    }
+
+    // 튜닝 변수 설정 헬퍼
+    function setParam(key, val) {
+      tuneParams[key].input.value = val;
+      tuneParams[key].range.value = val;
+    }
+
+    // 특정 파라미터 읽기
+    function getParam(key) {
+      return parseFloat(tuneParams[key].input.value);
+    }
+
+    // 이벤트 리스너 연동
+    function setupEvents() {
+      // 프로필 변경 시
+      profileSelect.addEventListener('change', () => {
+        updateProfileUI();
+        calculateAndRender();
+      });
+
+      // 프리셋 변경 시
+      presetSelect.addEventListener('change', () => {
+        const presetKey = presetSelect.value;
+        if (presetKey !== 'custom') {
+          const preset = systemData.presets[presetKey];
+          inputPh.value = preset.pH;
+          inputNumPh.value = preset.pH;
+          inputPge2.value = preset.PGE2;
+          inputNumPge2.value = preset.PGE2;
+        }
+        calculateAndRender();
+      });
+
+      // 슬라이더들 조작 이벤트
+      inputPh.addEventListener('input', () => {
+        inputNumPh.value = inputPh.value;
+        presetSelect.value = 'custom';
+        calculateAndRender();
+      });
+      inputNumPh.addEventListener('input', () => {
+        inputPh.value = inputNumPh.value;
+        presetSelect.value = 'custom';
+        calculateAndRender();
+      });
+
+      inputPge2.addEventListener('input', () => {
+        inputNumPge2.value = inputPge2.value;
+        presetSelect.value = 'custom';
+        calculateAndRender();
+      });
+      inputNumPge2.addEventListener('input', () => {
+        inputPge2.value = inputNumPge2.value;
+        presetSelect.value = 'custom';
+        calculateAndRender();
+      });
+
+      inputS.addEventListener('input', () => {
+        inputNumS.value = inputS.value;
+        calculateAndRender();
+      });
+      inputNumS.addEventListener('input', () => {
+        inputS.value = inputNumS.value;
+        calculateAndRender();
+      });
+
+      spontaneousActive.addEventListener('change', calculateAndRender);
+
+      // 맞춤형 의료 모드 유전자 변이 체크박스들
+      geneTrpv1.addEventListener('change', calculateAndRender);
+      geneP2x3.addEventListener('change', calculateAndRender);
+      geneCyp2d6.addEventListener('change', calculateAndRender);
+
+      // 튜닝 패널 연동 (Number 인풋과 Range 슬라이더 동기화)
+      Object.keys(tuneParams).forEach(key => {
+        const item = tuneParams[key];
+        item.input.addEventListener('input', () => {
+          item.range.value = item.input.value;
+          calculateAndRender();
+        });
+        item.range.addEventListener('input', () => {
+          item.input.value = item.range.value;
+          calculateAndRender();
+        });
+      });
+
+      // 탭 전환 이벤트
+      const tabs = document.querySelectorAll('.tab-btn');
+      tabs.forEach(tab => {
+        tab.addEventListener('click', (e) => {
+          tabs.forEach(t => t.classList.remove('active'));
+          const btn = e.currentTarget;
+          btn.classList.add('active');
+          currentTab = btn.getAttribute('data-tab');
+          renderGraph();
+        });
+      });
+
+      // 모달 열기/닫기
+      openFormulaBtn.addEventListener('click', () => {
+        formulaModal.classList.add('show');
+      });
+      closeModalBtn.addEventListener('click', () => {
+        formulaModal.classList.remove('show');
+      });
+      formulaModal.addEventListener('click', (e) => {
+        if (e.target === formulaModal) {
+          formulaModal.classList.remove('show');
+        }
+      });
+
+      // Canvas 리사이징 대응
+      const resizeObserver = new ResizeObserver(() => {
+        resizeCanvas();
+        renderGraph();
+      });
+      resizeObserver.observe(canvas.parentElement);
+    }
+
+    // Canvas 해상도 맞추기
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpi = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpi;
+      canvas.height = rect.height * dpi;
+      ctx.scale(dpi, dpi);
+      canvas.style.width = rect.width + 'px';
+      canvas.style.height = rect.height + 'px';
+    }
+
+    // 수학 계산 및 렌더링
+    function calculateAndRender() {
+      const pH = parseFloat(inputPh.value);
+      const S = parseFloat(inputS.value);
+
+      // 물리적 자극(S)의 크기에 따른 직관적 설명 동기화
+      const stimTitle = document.getElementById('stimulus-desc-title');
+      const stimText = document.getElementById('stimulus-desc-text');
+      if (S === 0) {
+        stimTitle.textContent = "자극 강도 예시: 무자극 (S = 0.0)";
+        stimText.textContent = "피부에 물리적 외력이나 접촉이 전혀 가해지지 않는 편안하고 안전한 상태입니다.";
+      } else if (S <= 2.0) {
+        stimTitle.textContent = "자극 강도 예시: 초미세 접촉 (S = 0.1 ~ 2.0)";
+        stimText.textContent = "깃털로 피부를 부드럽게 쓰다듬거나 아주 약한 미풍이 닿는 수준의 일상 속에서 인지하기 힘든 미세한 자극입니다.";
+      } else if (S <= 4.0) {
+        stimTitle.textContent = "자극 강도 예시: 가벼운 접촉 및 압박 (S = 2.1 ~ 4.0)";
+        stimText.textContent = "손가락으로 피부를 문지르거나 가볍게 잡는 수준, 또는 옷깃이 피부에 스치고 닿는 일반적인 접촉입니다.";
+      } else if (S <= 6.0) {
+        stimTitle.textContent = "자극 강도 예시: 보통 물리적 압력 (S = 4.1 ~ 6.0)";
+        stimText.textContent = "손가락 끝으로 꾹 누르거나, 가볍게 문이나 모서리에 긁히고 부딪히는 수준의 물리적인 압력입니다.";
+      } else if (S <= 8.0) {
+        stimTitle.textContent = "자극 강도 예시: 강한 물리적 충격 (S = 6.1 ~ 8.0)";
+        stimText.textContent = "길을 걷다가 넘어져서 무릎을 바닥에 가볍게 찧거나, 무거운 가방 등에 확실하게 부딪히는 수준의 강한 타격입니다.";
+      } else {
+        stimTitle.textContent = "자극 강도 예시: 극심한 외력 및 충격 (S = 8.1 ~ 10.0)";
+        stimText.textContent = "문지방에 발가락을 세게 찧거나, 무거운 망치/물체에 세게 눌리는 등 조직에 강한 손상을 줄 수 있는 극심한 고강도 충격입니다.";
+      }
+      
+      // 유전자 변이 모드 가중치 수식 가산
+      let pge2Base = parseFloat(inputPge2.value);
+      if (geneCyp2d6.checked) {
+        // CYP2D6 활성 저하 시 PGE2가 1.25배 가중되어 잘 감소하지 않고 남아있는 시뮬레이션
+        pge2Base = Math.min(1.0, pge2Base * 1.25);
+      }
+
+      // 파라미터 값 추출
+      let a = getParam('a');
+      let b = getParam('b');
+      let c = getParam('c');
+      
+      // TRPV1 과발현 시 pH 감소 가중치(a) 1.3배
+      if (geneTrpv1.checked) {
+        a *= 1.3;
+      }
+
+      const k = getParam('k');
+      const Gmax = getParam('gmax');
+      const Km = getParam('km');
+      const m = getParam('m');
+      const T0 = getParam('t0');
+
+      // 1. 염증 지수 계산
+      // I = a*(7.4 - pH) + b*(PGE2 - 0.1) + c*(7.4 - pH)*(PGE2 - 0.1)
+      const diffPH = 7.4 - pH;
+      const diffPGE2 = pge2Base - 0.1;
+      let I = a * diffPH + b * diffPGE2 + c * diffPH * diffPGE2;
+      I = Math.max(0, I); // 염증 지수는 0 이상
+
+      // 2. 자발통 화학적 자극 계산
+      let C = 0;
+      if (spontaneousActive.checked) {
+        C = 0.5 * I;
+      }
+
+      // 3. 총 자극량 계산
+      let Stotal = S + C;
+      // P2X3 과발현 시 수용기 반응도 증가하여 총 자극 신호가 1.2배 증폭
+      if (geneP2x3.checked) {
+        Stotal *= 1.2;
+      }
+
+      // 4. 통증 역치 계산 (지수 감쇄)
+      const T = T0 * Math.exp(-k * I);
+
+      // 5. 증폭 계수 계산 (미카엘리스-멘텐)
+      const G = 1 + (Gmax * I) / (Km + I);
+
+      // 6. 최종 통증 출력 계산 (시그모이드)
+      const sigmoidTerm = 1 / (1 + Math.exp(-m * (Stotal - T)));
+      let P = G * sigmoidTerm;
+      P = Math.min(P, 1.0); // 통증 출력 최대치를 100% (1.0)으로 제한
+
+      // 화면 출력 갱신
+      resI.textContent = I.toFixed(2);
+      resC.textContent = C.toFixed(2);
+      resStotal.textContent = Stotal.toFixed(2);
+      resT.textContent = T.toFixed(2);
+      resG.textContent = G.toFixed(2);
+      resP.textContent = (P * 100).toFixed(1) + '%';
+
+      // 통증 출력 수준에 따른 클래스 변경 및 상태 텍스트 업데이트
+      const painStatusTitle = document.getElementById('pain-status-title');
+      const painStatusText = document.getElementById('pain-status-text');
+      const painStatusBox = document.getElementById('pain-status-desc-box');
+
+      painBox.className = "stat-box stat-box.pain-box highlight";
+      if (P === 0) {
+        painBox.classList.add("pain-level-normal");
+        vignetteOverlay.classList.remove("danger-alert-active", "warn-alert-active");
+        painStatusBox.className = "pain-status-desc-box status-zero";
+        painStatusTitle.textContent = "0% (무통 상태)";
+        painStatusText.textContent = "자극이 아예 없거나, 자극이 들어왔어도 현재 통증 역치(T)보다 낮아서 신경이 전혀 반응하지 않는 평온한 상태입니다.";
+      } else if (P <= 0.3) {
+        painBox.classList.add("pain-level-normal");
+        vignetteOverlay.classList.remove("danger-alert-active", "warn-alert-active");
+        painStatusBox.className = "pain-status-desc-box status-mild";
+        painStatusTitle.textContent = "1% ~ 30% (경도 통증)";
+        painStatusText.textContent = "통증이 있는지 감지하기 힘든 일상적인 상태";
+      } else if (P <= 0.7) {
+        painBox.classList.add("pain-level-warn");
+        vignetteOverlay.classList.remove("danger-alert-active");
+        vignetteOverlay.classList.add("warn-alert-active"); // Yellow Neon 경고 오버레이 활성
+        painStatusBox.className = "pain-status-desc-box status-moderate";
+        painStatusTitle.textContent = "31% ~ 70% (통증 경고)";
+        painStatusText.textContent = "통증이 느껴지고 불편감을 느낄 수 있는 상태";
+      } else {
+        painBox.classList.add("pain-level-danger");
+        vignetteOverlay.classList.remove("warn-alert-active");
+        vignetteOverlay.classList.add("danger-alert-active"); // Red Neon 경고 오버레이 활성
+        painStatusBox.className = "pain-status-desc-box status-severe";
+        painStatusTitle.textContent = "71% ~ 100% (통증 위험)";
+        painStatusText.textContent = "통증이 심하여 일상에 지장이 생길 수 있는 상태";
+      }
+
+      // 실시간 환자 상태 판별 및 처방 가이드 업데이트
+      let diagnoseName = "Level 0. 정상 상태";
+      let diagnoseBadgeText = "안정";
+      let diagnoseDesc = "통증 출력이 없거나 자극이 감쇄 범위 내에 있는 정상 상태입니다.";
+      let diagnoseMed = "약제 처방이 필요하지 않습니다. (안정 및 관찰)";
+      let diagnoseWarn = "";
+
+      if (P >= 0.85) {
+        diagnoseName = "Level 9. 통증 폭주 (포화)";
+        diagnoseBadgeText = "위험";
+        diagnoseDesc = "최종 통증 출력(P)이 85% 이상이며 신경계가 감당할 수 없는 한계에 도달한 상태입니다.";
+        diagnoseMed = "마약성 진통제(모르핀, 펜타닐) 또는 신경 차단술";
+        diagnoseWarn = "🚨 극심한 경고: 마약성 진통제는 남용 및 의존성 위험이 극도로 높으므로, 반드시 마취통증의학과 전문의의 처방과 모니터링 하에 제한적으로 사용해야 합니다. 필요시 신경 차단술을 고려하십시오.";
+      } else if (S === 0 && pH <= 6.6 && pge2Base >= 0.7) {
+        diagnoseName = "Level 8. 중증 자발통 (화학적 발화)";
+        diagnoseBadgeText = "경고";
+        diagnoseDesc = "외부 자극 없이 극심한 산성화와 염증 매개물질 자체만으로 통증이 뿜어져 나오는 상태입니다.";
+        diagnoseMed = "고용량 스테로이드성 소염제(코르티코스테로이드) 및 정맥 주사제";
+        diagnoseWarn = "⚠️ 주의사항: 강력한 소염 작용을 위해 코르티코스테로이드 등을 사용하나, 장기 복용 시 심각한 전신 부작용이 동반될 수 있으므로 단기 치료로 제한해야 합니다.";
+      } else if (pH <= 6.5 && pge2Base >= 0.7 && S > 0) {
+        diagnoseName = "Level 7. 중증 복합 염증";
+        diagnoseBadgeText = "경고";
+        diagnoseDesc = "역치 감소와 이온 통로 자극이 동시에 일어나는 강력한 시너지 상태입니다.";
+        diagnoseMed = "복합제 (NSAIDs + 아세트아미노펜) 또는 트라마돌";
+        diagnoseWarn = "⚠️ 주의사항: NSAIDs 복합제 사용 시 간/신장 독성 관리가 필요하며, 트라마돌 복용 시 메스꺼움, 어지러움 등의 부작용을 주의하십시오.";
+      } else if (pH <= 6.5 && pge2Base >= 0.4) {
+        diagnoseName = "Level 6. 극심한 산성 과민 및 신경 과흥분";
+        diagnoseBadgeText = "경고";
+        diagnoseDesc = "조직의 극심한 산성화로 인해 신경이 과도하게 흥분하여 일반적인 소염진통제만으로는 제어하기 힘든 상태입니다.";
+        diagnoseMed = "COX-2 선택적 억제제 (셀레콕시브) + 신경병증성 약물 (가바펜틴/프레가발린) 병용";
+        diagnoseWarn = "⚠️ 주의사항: COX-2 선택적 억제제는 심혈관계 질환 위험을, 신경병증성 약물은 졸음 및 어지러움을 유발할 수 있어 저용량부터 신중히 투여해야 합니다.";
+      } else if (pH <= 6.8 && pge2Base < 0.5) {
+        diagnoseName = "Level 5. 산성 환경 지배";
+        diagnoseBadgeText = "일반";
+        diagnoseDesc = "국소 산성화로 인해 TRPV1 이온 통로가 집중적으로 자극받는 상태입니다.";
+        diagnoseMed = "국소 마취제(리도카인 패치) 또는 약한 중추성 진통제";
+      } else if (pH > 6.8 && pge2Base >= 0.5) {
+        diagnoseName = "Level 4. 말초성 과민화";
+        diagnoseBadgeText = "일반";
+        diagnoseDesc = "산성화는 덜하지만 PGE2로 인해 수용체 역치가 크게 낮아져 자극에 민감해진 상태입니다.";
+        diagnoseMed = "NSAIDs (이부프로펜, 나프록센 등 비스테로이드성 소염진통제)";
+        diagnoseWarn = "⚠️ 주의사항: 비스테로이드성 소염진통제(NSAIDs)는 위궤양 환자나 고령자의 경우 위장관 보호제와 병용 투여해야 합니다.";
+      } else if (pH <= 7.2 && pge2Base >= 0.2 && pge2Base < 0.5) {
+        diagnoseName = "Level 3. 초기/경미한 복합 염증";
+        diagnoseBadgeText = "일반";
+        diagnoseDesc = "미세한 환경 변화가 시작되어 경미한 욱신거림이나 불편함이 감지되는 초기 염증 상태입니다.";
+        diagnoseMed = "아세트아미노펜 단일제 또는 저용량 이부프로펜, 충분한 휴식";
+      } else if (S > 5.0 && pH > 7.0 && pge2Base < 0.4) {
+        diagnoseName = "Level 2. 강한 급성 물리적 손상";
+        diagnoseBadgeText = "경고";
+        diagnoseDesc = "염증 반응은 아직 미미하나 외부에서 가해진 강한 타격으로 인해 조직 손상이 우려되는 상태입니다.";
+        diagnoseMed = "아세트아미노펜 + 근이완제, 손상 부위 부목 고정 및 냉찜질(RICE 요법)";
+        diagnoseWarn = "⚠️ 물리적 타격이 강하므로 골절이나 인대 파열 등 구조적 손상 여부를 확인하기 위한 영상의학적 검사(X-ray 등)가 권장됩니다.";
+      } else if (S > 0 && pH >= 7.2 && pge2Base <= 0.3) {
+        diagnoseName = "Level 1. 단순 물리통";
+        diagnoseBadgeText = "일반";
+        diagnoseDesc = "염증 없이 외부의 가벼운 물리적 타격이나 접촉에 의해서만 통증이 발생하는 상태입니다.";
+        diagnoseMed = "단순 진통제 (아세트아미노펜) 또는 가벼운 냉찜질";
+      }
+
+      // UI 요소 갱신
+      document.getElementById('diagnose-name').textContent = diagnoseName;
+      document.getElementById('diagnose-badge').textContent = diagnoseBadgeText;
+      document.getElementById('diagnose-desc').textContent = diagnoseDesc;
+      document.getElementById('diagnose-med').textContent = diagnoseMed;
+      
+      const prescriptionCard = document.getElementById('prescription-card');
+      const diagBadge = document.getElementById('diagnose-badge');
+      const warningBox = document.getElementById('warning-box');
+      const diagnoseWarnEl = document.getElementById('diagnose-warn');
+
+      if (diagnoseWarn) {
+        diagnoseWarnEl.textContent = diagnoseWarn;
+        warningBox.style.display = "flex";
+      } else {
+        warningBox.style.display = "none";
+      }
+
+      if (diagnoseBadgeText === "위험") {
+        prescriptionCard.style.borderColor = "var(--accent-red)";
+        prescriptionCard.style.boxShadow = "0 0 15px rgba(239, 68, 68, 0.15)";
+        diagBadge.style.background = "rgba(239, 68, 68, 0.15)";
+        diagBadge.style.color = "var(--accent-red)";
+        diagBadge.style.borderColor = "rgba(239, 68, 68, 0.3)";
+      } else if (diagnoseBadgeText === "경고") {
+        prescriptionCard.style.borderColor = "var(--accent-orange)";
+        prescriptionCard.style.boxShadow = "0 0 10px rgba(245, 158, 11, 0.1)";
+        diagBadge.style.background = "rgba(245, 158, 11, 0.15)";
+        diagBadge.style.color = "var(--accent-orange)";
+        diagBadge.style.borderColor = "rgba(245, 158, 11, 0.3)";
+      } else if (diagnoseBadgeText === "일반") {
+        prescriptionCard.style.borderColor = "var(--accent-cyan)";
+        prescriptionCard.style.boxShadow = "none";
+        diagBadge.style.background = "rgba(6, 182, 212, 0.1)";
+        diagBadge.style.color = "var(--accent-cyan)";
+        diagBadge.style.borderColor = "rgba(6, 182, 212, 0.2)";
+      } else {
+        prescriptionCard.style.borderColor = "var(--border-color)";
+        prescriptionCard.style.boxShadow = "none";
+        diagBadge.style.background = "rgba(255, 255, 255, 0.05)";
+        diagBadge.style.color = "var(--text-secondary)";
+        diagBadge.style.borderColor = "var(--border-color)";
+      }
+
+      // 수식 모달 트레이서 업데이트
+      updateFormulaTracer(pH, pge2Base, S, a, b, c, k, Gmax, Km, m, T0, I, C, Stotal, T, G, P);
+
+      // 그래프 다시 그리기
+      renderGraph();
+    }
+
+    // 모달 공식 뷰어 내 대입과정 실시간 갱신
+    function updateFormulaTracer(pH, pge2Base, S, a, b, c, k, Gmax, Km, m, T0, I, C, Stotal, T, G, P) {
+      const diffPH = (7.4 - pH).toFixed(2);
+      const diffPGE2 = (pge2Base - 0.1).toFixed(2);
+
+      // 1. 염증 지수 대입
+      traceI.textContent = `I = ${a.toFixed(1)}×(7.4 - ${pH.toFixed(2)}) + ${b.toFixed(1)}×(${pge2Base.toFixed(2)} - 0.1) + ${c.toFixed(1)}×(7.4 - ${pH.toFixed(2)})×(${pge2Base.toFixed(2)} - 0.1)\n  = ${a.toFixed(1)}×${diffPH} + ${b.toFixed(1)}×${diffPGE2} + ${c.toFixed(1)}×${diffPH}×${diffPGE2}\n  = ${I.toFixed(4)}`;
+
+      // 2. 자발통 & 총 자극량 대입
+      const isGeneP2X3 = geneP2x3.checked ? " (P2X3 1.2배 증폭 적용)" : "";
+      traceStotal.textContent = `C = 0.5 × ${I.toFixed(2)} = ${C.toFixed(4)}\nS_total = ${S.toFixed(1)} + ${C.toFixed(2)} = ${(S + C).toFixed(4)}${isGeneP2X3 ? `\nS_total (증폭) = ${(S + C).toFixed(4)} × 1.2 = ${Stotal.toFixed(4)}` : ""}`;
+
+      // 3. 통증 역치 대입
+      traceT.textContent = `T = ${T0.toFixed(1)} × e^(-${k.toFixed(2)} × ${I.toFixed(2)})\n  = ${T0.toFixed(1)} × e^(-${(k * I).toFixed(4)})\n  = ${T.toFixed(4)}`;
+
+      // 4. 통증 증폭 대입
+      traceG.textContent = `G = 1 + (${Gmax.toFixed(1)} × ${I.toFixed(2)}) / (${Km.toFixed(1)} + ${I.toFixed(2)})\n  = 1 + ${(Gmax * I).toFixed(4)} / ${(Km + I).toFixed(2)}\n  = ${G.toFixed(4)}`;
+
+      // 5. 최종 통증 출력 대입
+      const diffSig = (Stotal - T).toFixed(4);
+      traceP.textContent = `P = ${G.toFixed(2)} × [ 1 / (1 + e^(-${m.toFixed(1)} × (${Stotal.toFixed(2)} - ${T.toFixed(2)}))) ]\n  = ${G.toFixed(2)} × [ 1 / (1 + e^(-${(m * (Stotal - T)).toFixed(4)})) ]\n  = ${G.toFixed(2)} × ${(1 / (1 + Math.exp(-m * (Stotal - T)))).toFixed(4)}\n  = ${(P * 100).toFixed(2)}%`;
+    }
+
+    // 그래프 렌더링 통합기
+    function renderGraph() {
+      // 캔버스 크기 구하기
+      const width = canvas.width / (window.devicePixelRatio || 1);
+      const height = canvas.height / (window.devicePixelRatio || 1);
+      
+      // 클리어
+      ctx.clearRect(0, 0, width, height);
+
+      if (width <= 0 || height <= 0) return;
+
+      // 그리드 및 배경 디자인
+      drawGrid(width, height);
+
+      // 현재 선택된 탭에 맞춰 개별 렌더링
+      if (currentTab === 'pain') {
+        drawPainCurve(width, height);
+      } else if (currentTab === 'threshold') {
+        drawThresholdCurve(width, height);
+      } else if (currentTab === 'amplification') {
+        drawAmplificationCurve(width, height);
+      }
+    }
+
+    // 백그라운드 그리드 드로잉
+    function drawGrid(w, h) {
+      const padding = 50;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+      ctx.lineWidth = 1;
+
+      // 세로선
+      for (let x = padding; x < w - padding; x += (w - 2 * padding) / 10) {
+        ctx.beginPath();
+        ctx.moveTo(x, padding);
+        ctx.lineTo(x, h - padding);
+        ctx.stroke();
+      }
+
+      // 가로선
+      for (let y = padding; y < h - padding; y += (h - 2 * padding) / 5) {
+        ctx.beginPath();
+        ctx.moveTo(padding, y);
+        ctx.lineTo(w - padding, y);
+        ctx.stroke();
+      }
+      
+      // 축 드로잉
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      // Y축
+      ctx.moveTo(padding, padding);
+      ctx.lineTo(padding, h - padding);
+      // X축
+      ctx.lineTo(w - padding, h - padding);
+      ctx.stroke();
+    }
+
+    // 탭 1: 최종 통증 출력 곡선 ($P(S)$)
+    function drawPainCurve(w, h) {
+      const padding = 50;
+      const chartW = w - 2 * padding;
+      const chartH = h - 2 * padding;
+
+      // 현재 시뮬레이션 데이터 가져오기
+      const pH = parseFloat(inputPh.value);
+      let pge2Base = parseFloat(inputPge2.value);
+      if (geneCyp2d6.checked) pge2Base = Math.min(1.0, pge2Base * 1.25);
+      
+      let a = getParam('a');
+      let b = getParam('b');
+      let c = getParam('c');
+      if (geneTrpv1.checked) a *= 1.3;
+
+      const k = getParam('k');
+      const Gmax = getParam('gmax');
+      const Km = getParam('km');
+      const m = getParam('m');
+      const T0 = getParam('t0');
+
+      // 염증 지수 계산
+      const I = Math.max(0, a * (7.4 - pH) + b * (pge2Base - 0.1) + c * (7.4 - pH) * (pge2Base - 0.1));
+      const C = spontaneousActive.checked ? 0.5 * I : 0;
+      const T = T0 * Math.exp(-k * I);
+      const G = 1 + (Gmax * I) / (Km + I);
+
+      // 곡선 그리기
+      ctx.strokeStyle = 'var(--accent-cyan)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+
+      const calcPainForS = (stimS) => {
+        let stotal = stimS + C;
+        if (geneP2x3.checked) stotal *= 1.2;
+        let pVal = G * (1 / (1 + Math.exp(-m * (stotal - T))));
+        return Math.min(pVal, 1.0);
+      };
+
+      // 0부터 10까지 자극 루프 돌려 곡선 드로잉
+      for (let i = 0; i <= 100; i++) {
+        const simS = (i / 100) * 10;
+        const simP = calcPainForS(simS);
+
+        // 그래프 좌표 매핑 (Y축 최대값은 G로 스케일링하거나 최대 3.5 배율 정도로 고정)
+        const xPos = padding + (simS / 10) * chartW;
+        // P의 출력 최대 범위는 G(최대 통증 증폭)이므로 Gmax+1 스케일로 시각화
+        const maxScale = Gmax + 1.0;
+        const yPos = padding + chartH - (simP / maxScale) * chartH;
+
+        if (i === 0) {
+          ctx.moveTo(xPos, yPos);
+        } else {
+          ctx.lineTo(xPos, yPos);
+        }
+      }
+      ctx.stroke();
+
+      // 현재 실제 입력된 자극 세기 S 에 대한 위치 표시
+      const currentS = parseFloat(inputS.value);
+      const currentP = calcPainForS(currentS);
+      const maxScale = Gmax + 1.0;
+      const markerX = padding + (currentS / 10) * chartW;
+      const markerY = padding + chartH - (currentP / maxScale) * chartH;
+
+      // 점선 가이드라인
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.4)';
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1;
+      
+      ctx.beginPath();
+      ctx.moveTo(markerX, markerY);
+      ctx.lineTo(markerX, padding + chartH); // X축 방향
+      ctx.moveTo(markerX, markerY);
+      ctx.lineTo(padding, markerY); // Y축 방향
+      ctx.stroke();
+      ctx.setLineDash([]); // 대시 리셋
+
+      // 현재 상태 마커 (붉은색 점)
+      ctx.fillStyle = 'var(--accent-red)';
+      ctx.beginPath();
+      ctx.arc(markerX, markerY, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // 텍스트 & 라벨 렌더링
+      ctx.fillStyle = 'var(--text-secondary)';
+      ctx.font = '11px var(--font-family)';
+      
+      // X축 라벨
+      ctx.fillText("0 (자극 없음)", padding - 20, padding + chartH + 18);
+      ctx.fillText("5 (보통 자극)", padding + chartW/2 - 30, padding + chartH + 18);
+      ctx.fillText("10 (강한 자극)", padding + chartW - 30, padding + chartH + 18);
+      
+      // Y축 라벨 (최종 통증 출력 P)
+      ctx.fillText("통증(P)", padding - 40, padding - 10);
+      ctx.fillText("0.0", padding - 25, padding + chartH + 4);
+      ctx.fillText((maxScale / 2).toFixed(1) + "x", padding - 35, padding + chartH/2 + 4);
+      ctx.fillText(maxScale.toFixed(1) + "x", padding - 35, padding + 4);
+
+      // 그래프 하단 타이틀
+      ctx.fillStyle = 'var(--text-primary)';
+      ctx.font = '600 13px var(--font-family)';
+      ctx.fillText(`최종 통증 출력 곡선 (P-S) - 현재 물리 자극: ${currentS.toFixed(1)}, 출력: ${(currentP*100).toFixed(1)}%`, padding + 15, padding + 25);
+    }
+
+    // 탭 2: 역치 감쇄 곡선 ($T(I)$)
+    function drawThresholdCurve(w, h) {
+      const padding = 50;
+      const chartW = w - 2 * padding;
+      const chartH = h - 2 * padding;
+
+      const k = getParam('k');
+      const T0 = getParam('t0');
+
+      // 염증 지수 계산
+      const pH = parseFloat(inputPh.value);
+      let pge2Base = parseFloat(inputPge2.value);
+      if (geneCyp2d6.checked) pge2Base = Math.min(1.0, pge2Base * 1.25);
+      
+      let a = getParam('a');
+      let b = getParam('b');
+      let c = getParam('c');
+      if (geneTrpv1.checked) a *= 1.3;
+
+      const currentI = Math.max(0, a * (7.4 - pH) + b * (pge2Base - 0.1) + c * (7.4 - pH) * (pge2Base - 0.1));
+      const currentT = T0 * Math.exp(-k * currentI);
+
+      // 곡선 그리기
+      ctx.strokeStyle = 'var(--accent-emerald)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+
+      // 염증지수 I 가 0부터 10까지 변할 때 통증 역치 T = T0 * e^(-k*I)
+      for (let i = 0; i <= 100; i++) {
+        const simI = (i / 100) * 10;
+        const simT = T0 * Math.exp(-k * simI);
+
+        const xPos = padding + (simI / 10) * chartW;
+        // Y축 스케일은 T0(최대값) 기준
+        const yPos = padding + chartH - (simT / 10) * chartH; // 역치 범위는 T0 최대 10
+
+        if (i === 0) {
+          ctx.moveTo(xPos, yPos);
+        } else {
+          ctx.lineTo(xPos, yPos);
+        }
+      }
+      ctx.stroke();
+
+      // 현재 염증 수치에서의 마커 표시
+      const markerX = padding + (Math.min(10, currentI) / 10) * chartW;
+      const markerY = padding + chartH - (currentT / 10) * chartH;
+
+      // 가이드라인
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(markerX, markerY);
+      ctx.lineTo(markerX, padding + chartH);
+      ctx.moveTo(markerX, markerY);
+      ctx.lineTo(padding, markerY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 마커
+      ctx.fillStyle = 'var(--accent-emerald)';
+      ctx.beginPath();
+      ctx.arc(markerX, markerY, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // 축 라벨링
+      ctx.fillStyle = 'var(--text-secondary)';
+      ctx.font = '11px var(--font-family)';
+      
+      // X축 (염증지수 I)
+      ctx.fillText("0 (정상 조직)", padding - 20, padding + chartH + 18);
+      ctx.fillText("5 (중등도 염증)", padding + chartW/2 - 35, padding + chartH + 18);
+      ctx.fillText("10 (극도 염증)", padding + chartW - 30, padding + chartH + 18);
+
+      // Y축 (역치 T)
+      ctx.fillText("통증역치(T)", padding - 40, padding - 10);
+      ctx.fillText("0.0", padding - 25, padding + chartH + 4);
+      ctx.fillText("5.0", padding - 25, padding + chartH/2 + 4);
+      ctx.fillText("10.0", padding - 30, padding + 4);
+
+      // 타이틀
+      ctx.fillStyle = 'var(--text-primary)';
+      ctx.font = '600 13px var(--font-family)';
+      ctx.fillText(`통증 역치 지수 감쇄 곡선 (T = T0 × e^(-k × I)) - 현재 염증도: ${currentI.toFixed(2)}, 역치: ${currentT.toFixed(2)}`, padding + 15, padding + 25);
+    }
+
+    // 탭 3: 증폭 포화 곡선 ($G(I)$)
+    function drawAmplificationCurve(w, h) {
+      const padding = 50;
+      const chartW = w - 2 * padding;
+      const chartH = h - 2 * padding;
+
+      const Gmax = getParam('gmax');
+      const Km = getParam('km');
+
+      // 현재 염증지수 계산
+      const pH = parseFloat(inputPh.value);
+      let pge2Base = parseFloat(inputPge2.value);
+      if (geneCyp2d6.checked) pge2Base = Math.min(1.0, pge2Base * 1.25);
+      
+      let a = getParam('a');
+      let b = getParam('b');
+      let c = getParam('c');
+      if (geneTrpv1.checked) a *= 1.3;
+
+      const currentI = Math.max(0, a * (7.4 - pH) + b * (pge2Base - 0.1) + c * (7.4 - pH) * (pge2Base - 0.1));
+      const currentG = 1 + (Gmax * currentI) / (Km + currentI);
+
+      // 곡선 그리기
+      ctx.strokeStyle = 'var(--accent-cyan)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+
+      // 염증지수 I 가 0부터 10까지 변할 때 증폭 계수 G = 1 + (Gmax * I) / (Km + I)
+      for (let i = 0; i <= 100; i++) {
+        const simI = (i / 100) * 10;
+        const simG = 1 + (Gmax * simI) / (Km + simI);
+
+        const xPos = padding + (simI / 10) * chartW;
+        // Y축 스케일은 Gmax + 1 기준
+        const maxScale = Gmax + 1.0;
+        const yPos = padding + chartH - (simG / maxScale) * chartH;
+
+        if (i === 0) {
+          ctx.moveTo(xPos, yPos);
+        } else {
+          ctx.lineTo(xPos, yPos);
+        }
+      }
+      ctx.stroke();
+
+      // 마커 표시
+      const markerX = padding + (Math.min(10, currentI) / 10) * chartW;
+      const maxScale = Gmax + 1.0;
+      const markerY = padding + chartH - (currentG / maxScale) * chartH;
+
+      // 가이드라인
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(markerX, markerY);
+      ctx.lineTo(markerX, padding + chartH);
+      ctx.moveTo(markerX, markerY);
+      ctx.lineTo(padding, markerY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 마커
+      ctx.fillStyle = 'var(--accent-cyan)';
+      ctx.beginPath();
+      ctx.arc(markerX, markerY, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // 라벨
+      ctx.fillStyle = 'var(--text-secondary)';
+      ctx.font = '11px var(--font-family)';
+      
+      // X축 (염증지수)
+      ctx.fillText("0 (정상 조직)", padding - 20, padding + chartH + 18);
+      ctx.fillText("5 (중등도 염증)", padding + chartW/2 - 35, padding + chartH + 18);
+      ctx.fillText("10 (극도 염증)", padding + chartW - 30, padding + chartH + 18);
+
+      // Y축 (증폭 계수)
+      ctx.fillText("증폭계수(G)", padding - 40, padding - 10);
+      ctx.fillText("1.0", padding - 25, padding + chartH - (1.0 / maxScale) * chartH + 4);
+      ctx.fillText((maxScale / 2).toFixed(1) + "x", padding - 35, padding + chartH/2 + 4);
+      ctx.fillText(maxScale.toFixed(1) + "x", padding - 35, padding + 4);
+
+      // 타이틀
+      ctx.fillStyle = 'var(--text-primary)';
+      ctx.font = '600 13px var(--font-family)';
+      ctx.fillText(`포화형 통증 증폭 곡선 (G = 1 + (Gmax × I) / (Km + I)) - 현재 염증도: ${currentI.toFixed(2)}, 증폭: ${currentG.toFixed(2)}x`, padding + 15, padding + 25);
+    }
+
+    // 윈도우 로드 완료 후 실행
+    window.addEventListener('DOMContentLoaded', () => {
+      resizeCanvas();
+      loadConfigData();
+    });
+
+  </script>
+</body>
+</html>
